@@ -1,0 +1,43 @@
+name: Sync Shadowrocket
+on:
+  push:
+    paths: ['.github/workflows/sync.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '23 0 * * *'
+permissions:
+  contents: write
+concurrency: shadowrocket-sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Merge and validate
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 60 https://johnshall.github.io/Shadowrocket-ADBlock-Rules-Forever/sr_top500_banlist_ad.conf -o /tmp/baseconf
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          base = Path('/tmp/baseconf').read_text(encoding='utf-8-sig')
+          assert base.count('[Rule]') == 1 and '[General]' in base and '[Proxy Group]' not in base
+          assert len(base.splitlines()) > 10000 and re.search(r'(?im)^FINAL,direct\s*$',base)
+          assert not re.search(r'(?im)^\s*(update-url\s*=|\[Script\])',base)
+          root = 'https://raw.githubusercontent.com/SynlenceLab/SynlenceRule/main/Rules/Shadowrocket'
+          rules = '\n'.join(f'RULE-SET,{root}/{app}/{app}.list,社交媒体' for app in ('Twitter','Instagram','YouTube'))
+          extra = '[Proxy Group]\n社交媒体 = select,policy-regex-filter=.*\n\n[Rule]\n' + rules
+          result = base.replace('[Rule]',extra)
+          assert result.replace(extra,'[Rule]') == base
+          credit = '# Adapted from Moshel and Johnshall. Added manual social routing. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/\n# Lists: https://github.com/SynlenceLab/SynlenceRule\n'
+          Path('Personal.conf').write_text(credit + result, encoding='utf-8')
+          PY
+      - name: Publish changed configuration
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Personal.conf
+          git diff --cached --quiet && exit 0
+          git commit -m 'Refresh Shadowrocket configuration'
+          git push
