@@ -27,7 +27,7 @@ jobs:
           assert not re.search(r'(?im)^\s*(update-url\s*=|\[Script\])',base)
           root = 'https://raw.githubusercontent.com/SynlenceLab/SynlenceRule/main/Rules/Shadowrocket'
           rules = '\n'.join(f'RULE-SET,{root}/{app}/{app}.list,社交媒体' for app in ('Twitter','Instagram','YouTube'))
-          extra = '[Proxy Group]\n社交媒体 = select,🇯🇵 日本 01 | 1X JP,🇯🇵 日本 02 | 1X JP,🇯🇵 日本 03 | 1X JP\n\n[Rule]\n' + rules
+          extra = '[Proxy Group]\n社交媒体 = select,policy-regex-filter=\\|\\s*1[xX]\\s*[jJ][pP]$\n\n[Rule]\n' + rules
           result = base.replace('[Rule]',extra)
           assert result.replace(extra,'[Rule]') == base
           credit = '# Adapted from Moshel and Johnshall. Added manual social routing. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/\n# Lists: https://github.com/SynlenceLab/SynlenceRule\n'
